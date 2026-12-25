@@ -21,7 +21,8 @@ export interface ContactEnv {
 export interface MailMessage {
   from: string;
   to: string;
-  replyTo: string;
+  /** Name and address kept apart, so nothing in a visitor's name is parsed as an address. */
+  replyTo: { name: string; address: string };
   subject: string;
   text: string;
   html: string;
@@ -94,7 +95,7 @@ export function buildMessage(input: ContactInput, env: { from: string; to: strin
   return {
     from: `MBSC website <${env.from}>`,
     to: env.to,
-    replyTo: `${oneLine(name).replace(/[<>"]/g, '')} <${input.email}>`,
+    replyTo: { name, address: input.email },
     subject: oneLine(
       `Website enquiry (${input.topic}): ${name}${input.company ? `, ${input.company}` : ''}`,
     ).slice(0, 180),
