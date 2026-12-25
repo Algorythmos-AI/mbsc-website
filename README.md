@@ -14,7 +14,7 @@ Marketing site for MBSC Australia Pty Ltd: engineering consultancy, technical tr
 ## Commands
 
 ```bash
-npm install          # first time
+npm install          # first time (Node 24, the version Vercel uses: see "engines" in package.json)
 npm run dev          # http://localhost:4321 (CSP disabled in dev)
 npm run build        # production build + header patch + dist checks
 npm run preview:vercel   # serve the production build with headers on :4400
