@@ -1,3 +1,4 @@
+import nodemailer from 'nodemailer';
 import { describe, expect, it, vi } from 'vitest';
 import { buildMessage, handleContact, sameOrigin, type ContactDeps } from '../src/lib/contact';
 import { normalize, validate, LIMITS } from '../src/lib/contact-rules';
@@ -85,7 +86,7 @@ describe('handleContact', () => {
     const msg = send.mock.calls[0]![0]!;
     expect(msg.from).toContain(env.smtpUser); // Zoho requires the authenticated mailbox as From
     expect(msg.to).toBe(env.to);
-    expect(msg.replyTo).toContain('sam@example.com');
+    expect(msg.replyTo).toEqual({ name: 'Sam Kalaliya', address: 'sam@example.com' });
     expect(msg.subject).toContain('rental');
     expect(msg.text).toContain('Language: FR');
   });
@@ -150,7 +151,30 @@ describe('buildMessage', () => {
       to: 't',
     });
     expect(msg.subject).not.toMatch(/[\r\n]/);
-    expect(msg.replyTo).not.toMatch(/[\r\n]/);
+    expect(msg.replyTo.name).not.toMatch(/[\r\n]/);
+  });
+  // Runs the real mail library (nothing is sent): a name must never drop, replace or add to
+  // the reply address, whatever punctuation it contains.
+  it.each([
+    ['Sam', 'Lee'],
+    ['Smith,', 'John'],
+    ['Seán', "O'Neil"],
+    ['محمد', 'العلي'],
+    ['Unclosed', '(paren'],
+    ['x@evil.example,', 'Joe'],
+    ['Team:', 'Mining;'],
+    ['"Quoted"', '<b@evil.example>'],
+  ])('replies only to the visitor when the name is %s %s', async (firstName, lastName) => {
+    const msg = buildMessage(normalize({ ...valid, firstName, lastName }), {
+      from: 'web@mbsc.test',
+      to: 'admin@mbsc.test',
+    });
+    const sent = await nodemailer.createTransport({ jsonTransport: true }).sendMail(msg);
+    const parsed = JSON.parse(String(sent.message)) as { replyTo: unknown };
+    expect(parsed.replyTo).toEqual([
+      { name: `${firstName} ${lastName}`, address: 'sam@example.com' },
+    ]);
+    expect(sent.envelope).toEqual({ from: 'web@mbsc.test', to: ['admin@mbsc.test'] });
   });
 });
 
